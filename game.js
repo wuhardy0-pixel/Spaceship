@@ -70,6 +70,32 @@ function loadImage(src) {
     });
 }
 
+// draw a picture centred in its box, keeping its shape (the box/hit-box itself is unchanged)
+function drawFit(ctx, img, x, y, w, h) {
+    if (!img || !img.naturalWidth) return;
+    const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+    const dw = img.naturalWidth * k, dh = img.naturalHeight * k;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+// a glowing neon bolt with a little lightning flicker, like the cover
+function drawBolt(ctx, x1, y1, x2, y2, color, width) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.shadowColor = color; ctx.shadowBlur = 16;
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    const n = 4;
+    for (let i = 1; i < n; i++) {
+        const t = i / n, j = (Math.random() - 0.5) * width * 1.6;
+        ctx.lineTo(x1 + (x2 - x1) * t + j * (y2 - y1 !== 0 ? 1 : 0), y1 + (y2 - y1) * t + j * (y2 - y1 === 0 ? 1 : 0));
+    }
+    ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(1.5, width * 0.35);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+}
+
 function loadAudio(src) {
     const a = new Audio(src);
     return a;
@@ -77,21 +103,21 @@ function loadAudio(src) {
 
 async function preloadAssets() {
     const toLoad = [
-        {name: 'player', src: 'image/plane1.png'},
-        {name: 'alien', src: 'image/alien.png'},
-        {name: 'alien2', src: 'image/alien2.png'},
-        {name: 'enemy', src: 'image/enemy.png'},
-        {name: 'enemy2', src: 'image/enemy2.png'},
-        {name: 'enemy3', src: 'image/enemy3.png'},
-        {name: 'meteor', src: 'image/meteor_smaller_nobg.png'},
-        {name: 'powerup', src: 'image/powerup.png'},
-        {name: 'laser', src: 'image/laser2_cropped (1).png'},
-        {name: 'star', src: 'image/star_small.png'},
-        {name: 'iceBg', src: 'image/ice_background.png'},
-        {name: 'iceEnemy', src: 'image/ice_enemy.png'},
-        {name: 'volcanoBg', src: 'image/volcano.png'},
-        {name: 'fireEnemy', src: 'image/fire_enemy.png'},
-        {name: 'fireBoss', src: 'image/FireBoss.png'}
+        // neon art in the style of the cover (2026-12-01); the old pictures are still in image/
+        {name: 'player', src: 'image/neon_player.png'},
+        {name: 'alien', src: 'image/neon_boss1.png'},
+        {name: 'alien2', src: 'image/neon_boss2.png'},
+        {name: 'enemy', src: 'image/neon_enemy.png'},
+        {name: 'enemy2', src: 'image/neon_enemy2.png'},
+        {name: 'enemy3', src: 'image/neon_enemy3.png'},
+        {name: 'meteor', src: 'image/neon_meteor.png'},
+        {name: 'powerup', src: 'image/neon_powerup.png'},
+        {name: 'spaceBg', src: 'image/neon_bg1.jpg'},
+        {name: 'iceBg', src: 'image/neon_bg2.jpg'},
+        {name: 'iceEnemy', src: 'image/neon_ice_enemy.png'},
+        {name: 'volcanoBg', src: 'image/neon_bg3.jpg'},
+        {name: 'fireEnemy', src: 'image/neon_fire_enemy.png'},
+        {name: 'fireBoss', src: 'image/neon_boss3.png'}
     ];
 
     for (let item of toLoad) {
@@ -232,7 +258,7 @@ class Player {
             ctx.strokeStyle = '#00ffcc';
             ctx.stroke();
         }
-        ctx.drawImage(images.player, this.x, this.y, this.w, this.h);
+        drawFit(ctx, images.player, this.x, this.y, this.w, this.h);
         if (this.freezeTimer > 0) {
             ctx.fillStyle = 'rgba(0, 200, 255, 0.5)';
             ctx.fillRect(this.x, this.y, this.w, this.h);
@@ -301,7 +327,7 @@ class Laser {
         ctx.save();
         ctx.translate(this.x + this.w/2, this.y + this.h/2);
         ctx.rotate(Math.atan2(this.dy, this.dx));
-        ctx.drawImage(images.laser, -this.h/2, -this.w/2, this.h, this.w);
+        drawBolt(ctx, -this.h/2, 0, this.h/2, 0, this.damage > 30 ? '#ff3df0' : '#29f3ff', this.damage > 30 ? 7 : 5);
         ctx.restore();
     }
 }
@@ -328,7 +354,7 @@ class Meteor {
         ctx.save();
         ctx.translate(this.x + this.w/2, this.y + this.h/2);
         ctx.rotate(this.rotation);
-        ctx.drawImage(images.meteor, -this.w/2, -this.h/2, this.w, this.h);
+        drawFit(ctx, images.meteor, -this.w/2, -this.h/2, this.w, this.h);
         ctx.restore();
     }
 }
@@ -587,7 +613,7 @@ class Enemy {
             ctx.beginPath(); ctx.arc(this.x + this.w / 2, this.y + this.h / 2, this.w * 0.62, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
         }
-        if (this.img) ctx.drawImage(this.img, this.x, this.y, this.w, this.h);
+        if (this.img) drawFit(ctx, this.img, this.x, this.y, this.w, this.h);
         if (this.role === 'shield' && this.shieldDown <= 0) {
             ctx.save(); ctx.strokeStyle = '#66ddff'; ctx.lineWidth = 6; ctx.shadowColor = '#00ccff'; ctx.shadowBlur = 18;
             ctx.beginPath(); ctx.ellipse(this.x + this.w / 2, this.y + this.h * 0.8, this.w * 0.6, this.h * 0.35, 0, 0.1, Math.PI - 0.1); ctx.stroke();
@@ -652,11 +678,16 @@ class EnemyBullet {
         if(this.y > GAME_HEIGHT || this.x < 0 || this.x > GAME_WIDTH) this.markedForDeletion = true;
     }
     draw(ctx) {
+        // glowing neon capsule pointing the way it flies
+        ctx.save();
+        ctx.translate(this.x, this.y + this.h / 2);
+        ctx.rotate(Math.atan2(this.dy, this.dx) - Math.PI / 2);
+        ctx.shadowColor = this.color; ctx.shadowBlur = 14;
         ctx.fillStyle = this.color;
-        ctx.shadowColor = this.color;
-        ctx.shadowBlur = 10;
-        ctx.fillRect(this.x - this.w/2, this.y, this.w, this.h);
-        ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.ellipse(0, 0, this.w / 2, this.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath(); ctx.ellipse(0, 0, this.w / 5, this.h / 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
 }
 
@@ -675,13 +706,10 @@ class PowerUp {
         if(this.y > GAME_HEIGHT) this.markedForDeletion = true;
     }
     draw(ctx) {
-        ctx.drawImage(images.powerup, this.x, this.y, this.w, this.h);
-        ctx.shadowColor = '#00ffcc';
-        ctx.shadowBlur = 20;
-        ctx.strokeStyle = '#00ffcc';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(this.x, this.y, this.w, this.h);
-        ctx.shadowBlur = 0;
+        ctx.save();
+        ctx.shadowColor = '#00ffcc'; ctx.shadowBlur = 20 + Math.sin(Date.now() / 150) * 8;
+        drawFit(ctx, images.powerup, this.x, this.y, this.w, this.h);
+        ctx.restore();
     }
 }
 
@@ -1040,11 +1068,9 @@ function startLevel() {
 
 function drawBackground(ctx, dt) {
     ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    if (world === 2 && images.iceBg) {
-        ctx.drawImage(images.iceBg, 0, 0, GAME_WIDTH, GAME_HEIGHT);
-    } else if (world > 2 && images.volcanoBg) {
-        ctx.drawImage(images.volcanoBg, 0, 0, GAME_WIDTH, GAME_HEIGHT);
-    } else {
+    const bg = world === 2 ? images.iceBg : world > 2 ? images.volcanoBg : images.spaceBg;
+    if (bg && bg.naturalWidth) ctx.drawImage(bg, 0, 0, GAME_WIDTH, GAME_HEIGHT);
+    {   // drifting stars on top of the nebula in every world
         ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
         backgroundStars.forEach(star => {
             star.y += star.speed * dt;
@@ -1115,7 +1141,7 @@ function gameLoop(timestamp) {
         particles = particles.filter(p => !p.markedForDeletion);
 
         let spaceStr = (world === 1) ? `SPACE` : (world === 2 ? `ICE` : `VOLCANO-${world-2}`);
-        scoreDiv.innerText = `[${spaceStr}] Level ${currentLevel} | Score: ${Math.floor(score)}`;
+        scoreDiv.innerText = `${spaceStr} · Level ${currentLevel} · Score: ${Math.floor(score)}`;
         
         healthBar.style.width = Math.max(0, (player1.health / player1.maxHealth) * 100) + '%';
         if (player1.isDead) { healthBar.style.width = '0%'; healthBar.parentElement.style.opacity = '0.5'; }
